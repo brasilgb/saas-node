@@ -1,0 +1,508 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+  url = env("DATABASE_URL")
+}
+
+model Product {
+  id       String @id
+  name     String
+  price    Float
+  quantity Int
+
+  @@map("products")
+}
+
+model Plan {
+  id         BigInt   @id @default(autoincrement())
+  name       String
+  slug       String
+  description String
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+ 
+  periods Period[]
+ 
+  @@map("plans")
+}
+
+enum MovementType {
+  entrada
+  saida
+}
+
+model Period {
+  id             BigInt    @id @default(autoincrement())
+  plan_id        BigInt?   
+  name           String
+  interval       String
+  interval_count Int
+  price          Decimal   @db.Decimal(8,2)
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+ 
+  plan     Plan?     @relation(fields: [plan_id], references: [id], onDelete: NoAction)
+  features Feature[]
+ 
+  @@map("periods")
+}
+model Image {
+  id         BigInt  @id @default(autoincrement())
+  tenant_id  BigInt?
+  order_id   BigInt
+  filename   String
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  order  Order?  @relation(fields: [order_id], references: [id], onDelete: Cascade)
+  tenant Tenant? @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+
+  @@map("images")
+}
+
+model Order {
+  id                    BigInt    @id @default(autoincrement())
+  tenant_id             BigInt?
+  customer_id           BigInt?
+  equipment_id          BigInt?
+  order_number          Int
+  model                 String?
+  password              String?
+  defect                String
+  state_conservation    String?
+  accessories           String?
+  budget_description    String?
+  budget_value          Decimal   @db.Decimal(10,2) @default("0.00")
+  service_status        Int?
+  delivery_forecast     DateTime? @db.Date
+  observations          String?
+  services_performed    String?
+  parts                 String?
+  parts_value           Decimal   @db.Decimal(10,2) @default("0.00")
+  service_value         Decimal   @db.Decimal(10,2) @default("0.00")
+  service_cost          Decimal   @db.Decimal(10,2) @default("0.00")
+  delivery_date         DateTime?
+  responsible_technician String?
+  feedback              Boolean?
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  tenant         Tenant?         @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  customer       Customer?       @relation(fields: [customer_id], references: [id], onDelete: Cascade)
+  equipment      Equipment?      @relation(fields: [equipment_id], references: [id], onDelete: Cascade)
+  images         Image[]
+  order_parts    OrderPart[]
+  part_movements PartMovement[]
+  @@map("orders")
+}
+model Part {
+  id                     BigInt  @id @default(autoincrement())
+  tenant_id              BigInt?
+  part_number            String  @unique
+  name                   String
+  description            String?
+  manufacturer           String?
+  model_compatibility    String?
+  cost_price             Decimal @db.Decimal(10,2) // Melhoria: usar Decimal para preços
+  sale_price             Decimal @db.Decimal(10,2) // Melhoria: usar Decimal para preços
+  quantity               Int     @default(0)
+  minimum_stock_level    Int     @default(0)
+  location               String?
+  status                 Boolean @default(true)
+  created_at             DateTime @default(now())
+  updated_at             DateTime @updatedAt
+
+  tenant         Tenant?        @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  sale_items     SaleItem[]
+  order_parts    OrderPart[]
+  part_movements PartMovement[]
+
+  @@map("parts")
+}
+
+model Branch {
+  id            BigInt   @id @default(autoincrement())
+  tenant_id     BigInt?
+  branch_cnpj   String
+  branch_name   String
+  branch_number String
+  contact_name  String
+  contact_email String
+  contact_phone String
+  contact_whatsapp String
+  logo          String?
+  cep           String?
+  state         String?
+  city          String?
+  district      String?
+  street        String?
+  number        String?
+  complement    String?
+  status        Boolean
+  observations  String? 
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  tenant Tenant? @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+
+  @@map("branches")
+}
+
+model Feature {
+  id         BigInt   @id @default(autoincrement())
+  period_id  BigInt?
+  name       String
+  order      Int
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+ 
+  period Period? @relation(fields: [period_id], references: [id], onDelete: NoAction)
+ 
+  @@map("features")
+}
+
+model Setting {
+  id         BigInt  @id @default(autoincrement())
+  tenant_id  BigInt @unique // Corrigido: um-para-um com Tenant, então tenant_id é único e obrigatório
+  name       String?
+  logo       String?
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+ 
+  tenant Tenant @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+ 
+  @@map("settings")
+}
+
+model Checklist {
+  id             BigInt  @id @default(autoincrement())
+  tenant_id      BigInt?
+  equipment_id   BigInt?
+  checklist_number Int
+  checklist      String
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+ 
+  tenant    Tenant?    @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  equipment Equipment? @relation(fields: [equipment_id], references: [id], onDelete: Cascade)
+ 
+  @@map("checklists")
+}
+
+model SaleItem {
+  id         BigInt  @id @default(autoincrement())
+  sale_id    BigInt
+  part_id    BigInt
+  quantity   Int
+  unit_price Decimal @db.Decimal(10,2)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+ 
+  sale Sale @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+  part Part @relation(fields: [part_id], references: [id], onDelete: Cascade)
+ 
+  @@map("sale_items")
+}
+
+model Equipment {
+  id           BigInt  @id @default(autoincrement())
+  tenant_id    BigInt?
+  equipment_number Int
+  equipment    String
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  tenant     Tenant?     @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  checklists Checklist[]
+  orders     Order[]
+
+  @@map("equipment")
+}
+
+model OrderPart {
+  id         BigInt  @id @default(autoincrement())
+  order_id   BigInt
+  part_id    BigInt
+  quantity   Int
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+ 
+  order Order @relation(fields: [order_id], references: [id], onDelete: Cascade)
+  part  Part  @relation(fields: [part_id], references: [id], onDelete: Cascade)
+ 
+  @@map("order_parts")
+}
+
+model Schedule {
+  id                     BigInt  @id @default(autoincrement())
+  tenant_id              BigInt?
+  customer_id            BigInt?
+  user_id                BigInt?
+  schedules_number       Int
+  schedules              DateTime
+  service                String
+  details                String
+  status                 Int     @default(1)
+  observations           String?
+  responsible_technician String?
+  created_at             DateTime @default(now())
+  updated_at             DateTime @updatedAt
+
+  tenant   Tenant?   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  customer Customer? @relation(fields: [customer_id], references: [id], onDelete: Cascade)
+  user     User?     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("schedules")
+}
+
+model Customer {
+  id            BigInt  @id @default(autoincrement())
+  tenant_id    BigInt?
+  customer_number Int
+  name         String
+  cpf          String?
+  birth        DateTime? @db.Date
+  email        String?
+  cep          String?
+  state        String?
+  city         String?
+  district     String?
+  street       String?
+  complement   String?
+  number       Int?
+  phone        String?
+  contactname  String?
+  whatsapp     String?
+  contactphone String?
+  observations String?
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  tenant    Tenant?    @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  orders    Order[] // Relação inversa para Order
+  schedules Schedule[] // Relação inversa para Schedule
+  sales     Sale[] // Adicionado: relação inversa para Sale
+
+  @@map("customers")
+}
+
+model Company {
+  id          BigInt   @id @default(autoincrement())
+  tenant_id   BigInt?
+  shortname   String?
+  companyname String?
+  cnpj        String?
+  logo        String?
+  zip_code    String?
+  state       String?
+  city        String?
+  district    String?
+  street      String?
+  number      String?
+  complement  String?
+  telephone   String?
+  whatsapp    String?
+  site        String?
+  email       String?
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  tenant Tenant? @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+
+  @@map("companies")
+}
+
+model Tenant {
+  id              BigInt  @id @default(autoincrement())
+  plan            Int
+  name            String
+  company         String
+  cnpj            String
+  email           String
+  phone           String?
+  whatsapp        String?
+  zip_code        String?
+  state           String?
+  city            String?
+  district        String?
+  street          String?
+  complement      String?
+  number          String?
+  status          Int
+  payment         Boolean?
+  observations    String?
+  expiration_date DateTime? @db.Date
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  companies         Company[]
+  branches          Branch[]
+  customers         Customer[]
+  users             User[]
+  settings          Setting?
+  others            Other[]
+  orders            Order[]
+  equipment         Equipment[]
+  images            Image[]
+  parts             Part[]
+  sales             Sale[]
+  schedules         Schedule[]
+  whatsapp_messages WhatsappMessage[]
+  budgets           Budget[]
+  receipts          Receipt[]
+  checklists        Checklist[]
+  part_movements    PartMovement[]
+  messages          Message[]
+
+  @@map("tenants")
+}
+
+model User {
+  id               BigInt  @id @default(autoincrement())
+  tenant_id        BigInt?
+  user_number      Int?
+  name             String
+  email            String  @unique
+  telephone        String?
+  whatsapp         String?
+  password         String
+  roles            Int?
+  status           Int?
+  email_verified_at DateTime?
+  remember_token   String?
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  tenant         Tenant?        @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  part_movements PartMovement[]
+  schedules      Schedule[]
+
+  @@map("users")
+}
+
+model Sale {
+  id           BigInt  @id @default(autoincrement())
+  sales_number Int
+  tenant_id    BigInt
+  customer_id  BigInt?
+  total_amount Decimal @db.Decimal(10,2)
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  tenant     Tenant     @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  customer   Customer?  @relation(fields: [customer_id], references: [id], onDelete: Cascade)
+  sale_items SaleItem[]
+
+  @@map("sales")
+}
+
+model WhatsappMessage {
+  id            BigInt  @id @default(autoincrement())
+  tenant_id     BigInt?
+  generatedbudget String?
+  servicecompleted String?
+  defaultmessage String?
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+ 
+  tenant Tenant? @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+ 
+  @@map("whatsapp_messages")
+}
+
+model PartMovement {
+  id         BigInt  @id @default(autoincrement())
+  tenant_id  BigInt?
+  part_id    BigInt
+  order_id   BigInt?
+  user_id    BigInt
+  movement_type MovementType
+  quantity   Int
+  reason     String
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  tenant Tenant? @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  part   Part    @relation(fields: [part_id], references: [id], onDelete: Cascade)
+  order  Order?  @relation(fields: [order_id], references: [id], onDelete: SetNull)
+  user   User    @relation(fields: [user_id], references: [id], onDelete: NoAction)
+
+  @@map("part_movements")
+}
+
+model Budget {
+  id            BigInt  @id @default(autoincrement())
+  tenant_id    BigInt?
+  budget_number BigInt
+  category     String
+  service      String
+  model        String?
+  description  String?
+  estimated_time String?
+  part_value   Decimal? @db.Decimal(10,2)
+  labor_value  Decimal  @db.Decimal(10,2)
+  total_value  Decimal  @db.Decimal(10,2)
+  warranty     String?
+  obs          String?
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  tenant Tenant? @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+
+  @@map("budgets")
+}
+
+model Other {
+  id         BigInt  @id @default(autoincrement())
+  tenant_id  BigInt?
+  navigation Boolean @default(false)
+  enableparts Boolean @default(false)
+  enablesales Boolean @default(false)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  tenant Tenant? @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+
+  @@map("others")
+}
+
+model Message {
+  id         BigInt  @id @default(autoincrement())
+  tenant_id  BigInt?
+  sender_id  BigInt?
+  recipient_id BigInt?
+  message_number String
+  title      String
+  message    String
+  status     Boolean
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+ 
+  tenant Tenant? @relation(fields: [tenant_id], references: [id], onDelete: Cascade) // Relação inversa para Tenant
+ 
+  @@map("messages")
+}
+
+model Receipt {
+  id         BigInt  @id @default(autoincrement())
+  tenant_id  BigInt?
+  receivingequipment String?
+  equipmentdelivery String?
+  budgetissuance String?
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+ 
+  tenant Tenant? @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+ 
+  @@map("receipts")
+}

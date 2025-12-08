@@ -7,9 +7,19 @@ export type ProductProps = {
 
 export class Product {
     private constructor(readonly props: ProductProps) { }
+    
     public static create(name: string, price: number) {
         return new Product({
             id: crypto.randomUUID().toString(),
+            name,
+            price,
+            quantity: 0
+        })
+    }
+
+    public static with(id: string, name: string, price: number, quantity: number) {
+        return new Product({
+            id,
             name,
             price,
             quantity: 0
@@ -32,7 +42,11 @@ export class Product {
         return this.props.quantity
     }
 
-    public cell(amount: number) {
+    public buy(amount: number) {
+        this.props.quantity += amount;
+    }
+
+    public sell(amount: number) {
         if (this.props.quantity < amount) {
             throw new Error("O saldo é insuficiente para a venda!")
         }
